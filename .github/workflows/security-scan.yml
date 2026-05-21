@@ -1,0 +1,70 @@
+name: Security Scan
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+jobs:
+  ast-scan:
+    name: AST Security Scanner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run AST security scan
+        run: |
+          python scanner.py . \
+            --json scan-results.json \
+            --fail-on HIGH
+
+      - name: Upload scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ast-scan-results
+          path: scan-results.json
+
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Semgrep with custom rules
+        run: |
+          semgrep scan \
+            --config rules/java-springboot.yml \
+            --config rules/nodejs.yml \
+            --error \
+            --json \
+            --output semgrep-results.json \
+            .
+        continue-on-error: false
+
+      - name: Upload Semgrep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-results
+          path: semgrep-results.json
+
+      - name: Post inline PR annotations
+        if: github.event_name == 'pull_request'
+        run: |
+          semgrep scan \
+            --config rules/java-springboot.yml \
+            --config rules/nodejs.yml \
+            --github-action-annotations \
+            .

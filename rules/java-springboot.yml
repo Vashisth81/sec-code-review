@@ -1,0 +1,89 @@
+rules:
+  - id: spring-sql-injection
+    patterns:
+      - pattern: |
+          $REPO.query($QUERY + $INPUT, ...)
+      - pattern: |
+          $TEMPLATE.query($QUERY + $INPUT, ...)
+    message: |
+      Possible SQL injection: string concatenation used in query.
+      Use parameterised queries or Spring Data JPA named parameters.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+
+  - id: spring-xxe-xmlinputfactory
+    pattern: |
+      XMLInputFactory $F = XMLInputFactory.newInstance();
+    message: |
+      XMLInputFactory created without disabling external entity processing.
+      Set IS_SUPPORTING_EXTERNAL_ENTITIES and SUPPORT_DTD to false.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-611"
+      owasp: "A05:2021 - Security Misconfiguration"
+
+  - id: spring-hardcoded-jwt-secret
+    patterns:
+      - pattern: |
+          Keys.hmacShaKeyFor("...".getBytes())
+      - pattern: |
+          Jwts.builder().signWith($ALG, "...")
+    message: |
+      Hardcoded JWT signing secret detected.
+      Load the secret from environment variables or a secrets manager.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-798"
+      owasp: "A02:2021 - Cryptographic Failures"
+
+  - id: spring-actuator-exposed
+    pattern: |
+      management.endpoints.web.exposure.include=*
+    message: |
+      Spring Boot Actuator exposes all endpoints. Restrict to only required
+      endpoints and secure them with authentication.
+    languages: [generic]
+    severity: WARNING
+    metadata:
+      owasp: "A05:2021 - Security Misconfiguration"
+
+  - id: spring-open-redirect
+    pattern: |
+      return "redirect:" + $INPUT;
+    message: |
+      Open redirect vulnerability — user-controlled input used in redirect.
+      Validate and whitelist redirect targets.
+    languages: [java]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-601"
+      owasp: "A01:2021 - Broken Access Control"
+
+  - id: spring-insecure-random
+    pattern: |
+      new Random()
+    message: |
+      java.util.Random is not cryptographically secure.
+      Use SecureRandom for security-sensitive operations (tokens, OTPs, etc.).
+    languages: [java]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021 - Cryptographic Failures"
+
+  - id: spring-missing-csrf
+    pattern: |
+      http.csrf().disable()
+    message: |
+      CSRF protection disabled. Only disable for stateless APIs using JWT/OAuth.
+      Ensure all state-mutating endpoints are protected.
+    languages: [java]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-352"
+      owasp: "A01:2021 - Broken Access Control"

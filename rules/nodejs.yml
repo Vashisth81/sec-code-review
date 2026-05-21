@@ -1,0 +1,93 @@
+rules:
+  - id: node-eval-injection
+    patterns:
+      - pattern: eval($INPUT)
+      - pattern: new Function($INPUT)
+    message: |
+      eval() / new Function() with dynamic input — remote code execution risk.
+      Refactor to avoid dynamic code evaluation entirely.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-95"
+      owasp: "A03:2021 - Injection"
+
+  - id: node-sql-injection-template
+    pattern: |
+      db.query(`... ${$INPUT} ...`)
+    message: |
+      SQL query built with template literal — injection risk.
+      Use parameterised queries (?, $1) or an ORM with named parameters.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+
+  - id: node-jwt-none-algorithm
+    patterns:
+      - pattern: jwt.verify($TOKEN, $SECRET, {algorithms: ["none"]})
+      - pattern: jwt.decode($TOKEN, {complete: true})
+    message: |
+      JWT verified/decoded without signature validation.
+      Always verify with a strong algorithm (RS256, HS256) and reject 'none'.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-347"
+      owasp: "A02:2021 - Cryptographic Failures"
+
+  - id: node-hardcoded-secret
+    patterns:
+      - pattern: |
+          const $KEY = "..."
+          ... jwt.sign(..., $KEY, ...)
+      - pattern: |
+          process.env.$VAR || "..."
+    message: |
+      Hardcoded fallback secret in code. If the env var is unset, the hardcoded
+      value is used — fail loudly instead of defaulting to a weak secret.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-798"
+      owasp: "A02:2021 - Cryptographic Failures"
+
+  - id: node-path-traversal
+    patterns:
+      - pattern: fs.readFile($BASE + $INPUT, ...)
+      - pattern: fs.readFileSync($BASE + $INPUT, ...)
+      - pattern: path.join($BASE, $INPUT)
+    message: |
+      Potential path traversal — user input used in file path construction.
+      Normalise and validate that the resolved path stays within the allowed root.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-22"
+      owasp: "A01:2021 - Broken Access Control"
+
+  - id: node-prototype-pollution
+    pattern: |
+      $OBJ[=$KEY] = $VALUE
+    message: |
+      Assignment to dynamic key — potential prototype pollution if key is
+      '__proto__', 'constructor', or 'prototype'.
+      Validate keys against an allowlist before assignment.
+    languages: [javascript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-1321"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+
+  - id: node-cors-wildcard
+    pattern: |
+      cors({origin: "*"})
+    message: |
+      CORS configured with wildcard origin. Restrict to specific trusted domains,
+      especially if the API handles authenticated requests.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-942"
+      owasp: "A05:2021 - Security Misconfiguration"
